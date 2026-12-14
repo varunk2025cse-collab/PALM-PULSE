@@ -11,6 +11,7 @@ import { authRouter } from './modules/auth/auth.routes';
 import { casesRouter } from './modules/cases/cases.routes';
 import { expertReviewsRouter } from './modules/expert-reviews/expertReviews.routes';
 import { farmsRouter } from './modules/farms/farms.routes';
+import { geospatialRouter } from './modules/geospatial/geospatial.routes';
 import { healthRouter } from './modules/health/health.routes';
 import { caseInspectionsRouter, inspectionsRouter } from './modules/inspections/inspections.routes';
 import { observationMediaRouter } from './modules/media/media.routes';
@@ -53,6 +54,7 @@ app.use('/api/v1/cases', casesRouter);
 app.use('/api/v1/cases/:caseId/inspections', caseInspectionsRouter);
 app.use('/api/v1/cases/:caseId', expertReviewsRouter);
 app.use('/api/v1/inspections', inspectionsRouter);
+app.use('/api/v1/geospatial', geospatialRouter);
 
 app.use(notFoundHandler);
 app.use(errorHandler);
