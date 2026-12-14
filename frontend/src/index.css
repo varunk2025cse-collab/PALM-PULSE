@@ -1,0 +1,14 @@
+@import "tailwindcss";
+
+:root {
+  --color-primary-green: #166534;
+  --color-light-green: #E8F5E9;
+  --color-accent-blue: #1D4ED8;
+  --color-warm-neutral: #FFF7ED;
+}
+
+body {
+  background-color: var(--color-warm-neutral);
+  color: #1f2937;
+  font-family: system-ui, -apple-system, sans-serif;
+}
