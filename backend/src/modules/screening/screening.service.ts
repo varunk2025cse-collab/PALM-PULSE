@@ -1,7 +1,62 @@
 import { PoolClient } from 'pg';
+import { z } from 'zod';
 import { pool } from '../../database/pool';
 import { recordAuditLog } from '../../utils/audit';
-import { evaluateObservationRules } from './screening.rules';
+import { logger } from '../../utils/logger';
+import { evaluateObservationRules, ScreeningEvaluation } from './screening.rules';
+
+const pythonScreeningResponseSchema = z.object({
+  screeningVersion: z.string(),
+  priority: z.enum(['routine', 'attention', 'urgent_review']),
+  contributingFactors: z.array(z.string()),
+  missingInformation: z.array(z.string()),
+  reviewLabel: z.string(),
+  isDiagnosis: z.literal(false),
+});
+
+async function evaluateViaPythonOrFallback(input: {
+  symptoms: string[];
+  hasPalmId: boolean;
+  hasLocation: boolean;
+  hasMedia: boolean;
+  recentObservationCount: number;
+}): Promise<ScreeningEvaluation> {
+  const aiServiceUrl = process.env.AI_SERVICE_URL;
+  if (!aiServiceUrl) {
+    return evaluateObservationRules(input);
+  }
+
+  try {
+    const res = await fetch(`${aiServiceUrl}/api/v1/screening/evaluate`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(process.env.AI_INTERNAL_TOKEN ? { 'X-Internal-Service-Token': process.env.AI_INTERNAL_TOKEN } : {}),
+      },
+      body: JSON.stringify(input),
+      signal: AbortSignal.timeout(2000),
+    });
+
+    if (!res.ok) {
+      throw new Error(`AI service returned ${res.status}`);
+    }
+
+    const parsed = pythonScreeningResponseSchema.parse(await res.json());
+    return {
+      priority: parsed.priority,
+      ruleEngineVersion: parsed.screeningVersion,
+      contributingFactors: parsed.contributingFactors,
+      missingInformation: parsed.missingInformation,
+      reviewLabel: parsed.reviewLabel,
+    };
+  } catch (err) {
+    logger.warn(
+      { err: err instanceof Error ? err.message : 'Unknown error' },
+      'Python AI screening unavailable; falling back to parity-tested TypeScript rules'
+    );
+    return evaluateObservationRules(input);
+  }
+}
 
 export async function runAndSaveScreening(
   input: {
@@ -17,7 +72,7 @@ export async function runAndSaveScreening(
   client?: PoolClient
 ) {
   const exec = client ?? pool;
-  const evaluation = evaluateObservationRules(input);
+  const evaluation = await evaluateViaPythonOrFallback(input);
 
   const res = await exec.query(
     `INSERT INTO screening_results (
