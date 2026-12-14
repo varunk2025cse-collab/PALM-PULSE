@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
+import { MapView } from '../geospatial/components/MapView';
 import { apiRequest } from '../../lib/apiClient';
 import { CaseItem, Farm } from '../../types/api';
 
@@ -81,6 +82,8 @@ export function OrgAdminDashboard() {
           </ul>
         </section>
       )}
+
+      <MapView />
     </div>
   );
 }

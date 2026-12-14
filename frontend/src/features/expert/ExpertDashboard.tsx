@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StatusBadge } from '../../components/StatusBadge';
+import { MapView } from '../geospatial/components/MapView';
 import { apiRequest } from '../../lib/apiClient';
 import { CaseItem } from '../../types/api';
 
@@ -182,6 +183,8 @@ export function ExpertDashboard() {
           </div>
         </div>
       )}
+
+      <MapView />
     </div>
   );
 }

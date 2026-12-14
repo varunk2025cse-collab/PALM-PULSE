@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StatusBadge } from '../../components/StatusBadge';
+import { MapView } from '../geospatial/components/MapView';
 import { apiRequest } from '../../lib/apiClient';
 import { CaseItem } from '../../types/api';
 import { InspectionForm } from './InspectionForm';
@@ -114,6 +115,8 @@ export function OfficerDashboard() {
           <InspectionForm caseId={selectedCaseId} />
         </div>
       )}
+
+      <MapView />
     </div>
   );
 }

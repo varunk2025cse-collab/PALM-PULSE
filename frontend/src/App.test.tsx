@@ -3,12 +3,21 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import './i18n';
+
+vi.mock('react-leaflet', () => ({
+  MapContainer: ({ children }: { children: React.ReactNode }) => <div data-testid="leaflet-map">{children}</div>,
+  TileLayer: () => <div data-testid="leaflet-tile" />,
+  CircleMarker: ({ children }: { children: React.ReactNode }) => <div data-testid="leaflet-marker">{children}</div>,
+  Popup: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  useMapEvents: () => ({ getBounds: () => ({ getWest: () => 76.8, getSouth: () => 10.4, getEast: () => 77.1, getNorth: () => 10.8 }) }),
+}));
 import { App } from './App';
 import { StatusBadge } from './components/StatusBadge';
 import { FarmerDashboard } from './features/farmer/FarmerDashboard';
 import { OfficerDashboard } from './features/officer/OfficerDashboard';
 import { ExpertDashboard } from './features/expert/ExpertDashboard';
 import { OrgAdminDashboard } from './features/org/OrgAdminDashboard';
+import { MapView } from './features/geospatial/components/MapView';
 import { RegisterPage } from './features/auth/RegisterPage';
 import { AuthProvider } from './features/auth/AuthContext';
 
@@ -281,5 +290,74 @@ describe('PALMPULSE Frontend Milestone 3.9A Tests', () => {
     const orgBtn = await screen.findByRole('button', { name: /Pollachi FPO/i });
     fireEvent.click(orgBtn);
     expect(await screen.findByText(/Meena \(field_officer\)/i)).toBeInTheDocument();
+  });
+
+  it('MapView renders legend, filters, summary disclaimer, and selects case marker', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url.includes('/geospatial/cases')) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              success: true,
+              data: {
+                type: 'FeatureCollection',
+                features: [
+                  {
+                    type: 'Feature',
+                    id: 'case-geo-1',
+                    geometry: { type: 'Point', coordinates: [76.9325, 10.5825] },
+                    properties: {
+                      id: 'case-geo-1',
+                      farm_id: 'farm-1',
+                      palm_id: null,
+                      status: 'suspected',
+                      priority: 'high',
+                      suspected_condition: 'Geo Test Case',
+                      created_at: new Date().toISOString(),
+                    },
+                  },
+                ],
+              },
+            }),
+          };
+        }
+        if (url.includes('/geospatial/summary')) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              success: true,
+              data: {
+                total_cases: 1,
+                suspected_count: 1,
+                under_review_count: 0,
+                confirmed_count: 0,
+                ruled_out_count: 0,
+                closed_count: 0,
+                farms_represented: 1,
+                palms_represented: 0,
+                disclaimer: 'Geographic concentration is for operational prioritization only and does not confirm disease transmission or outbreak.',
+              },
+            }),
+          };
+        }
+        return { ok: true, status: 200, json: async () => ({ success: true, data: [] }) };
+      })
+    );
+
+    const qc = new QueryClient();
+    render(
+      <QueryClientProvider client={qc}>
+        <MapView />
+      </QueryClientProvider>
+    );
+
+    expect(await screen.findByText(/does not confirm disease transmission/i)).toBeInTheDocument();
+    const markerBtn = await screen.findByRole('button', { name: /Geo Test Case/i });
+    fireEvent.click(markerBtn);
+    expect(await screen.findByText(/Selected Case: case-geo/i)).toBeInTheDocument();
   });
 });
